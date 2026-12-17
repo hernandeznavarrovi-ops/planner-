@@ -1,0 +1,451 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Personal profile and customization settings for My Life Planner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "welcomeMessage": { "type": "string" },
+        "bio": { "type": "string" },
+        "motivationalQuote": { "type": "string" },
+        "avatarPath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "welcomeMessage", "createdAt", "updatedAt"]
+    },
+    "PlannerEvent": {
+      "title": "PlannerEvent",
+      "description": "Calendar event with date, time, category, and color.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "date": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "category": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "important": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "date", "category", "colorHex", "important", "createdAt", "updatedAt"]
+    },
+    "PlannerTask": {
+      "title": "PlannerTask",
+      "description": "Task or hourly schedule item for daily, weekly, and monthly planners.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "date": { "type": "string" },
+        "timeSlot": { "type": "string" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "completed": { "type": "boolean" },
+        "scope": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "date", "priority", "completed", "scope", "createdAt", "updatedAt"]
+    },
+    "DailyReflection": {
+      "title": "DailyReflection",
+      "description": "Daily priorities, notes, gratitude, and day rating keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "topPriorities": { "type": "array" },
+        "notes": { "type": "string" },
+        "gratitude": { "type": "string" },
+        "rating": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "topPriorities", "rating", "createdAt", "updatedAt"]
+    },
+    "PeriodPlan": {
+      "title": "PeriodPlan",
+      "description": "Weekly, monthly, and yearly objectives, reflections, and achievements.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "periodType": { "type": "string", "enum": ["WEEKLY", "MONTHLY", "YEARLY"] },
+        "periodKey": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "targetDate": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "achievement": { "type": "boolean" },
+        "reflection": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "periodType", "periodKey", "title", "completed", "achievement", "createdAt", "updatedAt"]
+    },
+    "GoalItem": {
+      "title": "GoalItem",
+      "description": "Personal goal with category, deadline, action steps, and progress percentage.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "deadline": { "type": "string" },
+        "description": { "type": "string" },
+        "steps": { "type": "array" },
+        "doneStepIndices": { "type": "array" },
+        "progressPercent": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "deadline", "steps", "doneStepIndices", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "VisionItem": {
+      "title": "VisionItem",
+      "description": "Vision board card with image source, inspiring quote, and category.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "quote": { "type": "string" },
+        "category": { "type": "string" },
+        "imageSource": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "imageSource", "createdAt", "updatedAt"]
+    },
+    "HabitItem": {
+      "title": "HabitItem",
+      "description": "Custom habit with daily completion dates for streak and monthly tracking.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "targetDaysPerWeek": { "type": "integer" },
+        "completedDates": { "type": "array" },
+        "colorHex": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "targetDaysPerWeek", "completedDates", "colorHex", "createdAt", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Income, expense, or saving transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "amount": { "type": "number" },
+        "txType": { "type": "string", "enum": ["INCOME", "EXPENSE", "SAVING"] },
+        "category": { "type": "string" },
+        "date": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "amount", "txType", "category", "date", "createdAt", "updatedAt"]
+    },
+    "BudgetCategory": {
+      "title": "BudgetCategory",
+      "description": "Monthly budget limit and savings goal per category.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "limitAmount": { "type": "number" },
+        "savingsGoal": { "type": "number" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "monthKey", "limitAmount", "savingsGoal", "createdAt", "updatedAt"]
+    },
+    "SelfCareItem": {
+      "title": "SelfCareItem",
+      "description": "Self care routine, favorite ritual, and wellbeing score.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "routineType": { "type": "string", "enum": ["MORNING", "EVENING", "RITUAL", "FAVORITE"] },
+        "favorite": { "type": "boolean" },
+        "moodScore": { "type": "integer" },
+        "completedDates": { "type": "array" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "routineType", "favorite", "moodScore", "completedDates", "createdAt", "updatedAt"]
+    },
+    "WellnessLog": {
+      "title": "WellnessLog",
+      "description": "Daily health and wellness tracking for water, sleep, and exercise.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "waterGlasses": { "type": "integer" },
+        "waterGoal": { "type": "integer" },
+        "sleepHours": { "type": "number" },
+        "exerciseMinutes": { "type": "integer" },
+        "exerciseType": { "type": "string" },
+        "healthyHabits": { "type": "array" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "waterGlasses", "waterGoal", "sleepHours", "exerciseMinutes", "healthyHabits", "createdAt", "updatedAt"]
+    },
+    "MealPlanItem": {
+      "title": "MealPlanItem",
+      "description": "Planned meal or personal recipe with ingredients.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "mealType": { "type": "string", "enum": ["BREAKFAST", "LUNCH", "DINNER", "SNACK"] },
+        "name": { "type": "string" },
+        "ingredients": { "type": "array" },
+        "instructions": { "type": "string" },
+        "savedRecipe": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "mealType", "name", "ingredients", "savedRecipe", "createdAt", "updatedAt"]
+    },
+    "ShoppingItem": {
+      "title": "ShoppingItem",
+      "description": "Shopping list item with category and purchased status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "quantity": { "type": "string" },
+        "listName": { "type": "string" },
+        "purchased": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "listName", "purchased", "createdAt", "updatedAt"]
+    },
+    "StudyItem": {
+      "title": "StudyItem",
+      "description": "Study course, schedule, assignment, or exam item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["COURSE", "SCHEDULE", "ASSIGNMENT", "EXAM"] },
+        "title": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "scheduleTime": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "grade": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "itemType", "title", "completed", "createdAt", "updatedAt"]
+    },
+    "CareerItem": {
+      "title": "CareerItem",
+      "description": "Career goal, job application, interview, or project item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["GOAL", "APPLICATION", "INTERVIEW", "PROJECT"] },
+        "title": { "type": "string" },
+        "companyOrContext": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPLIED", "INTERVIEW", "OFFER", "COMPLETED"] },
+        "date": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemType", "title", "status", "createdAt", "updatedAt"]
+    },
+    "TripPlan": {
+      "title": "TripPlan",
+      "description": "Travel plan, dream destination, budget, itinerary, and packing list.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "destination": { "type": "string" },
+        "status": { "type": "string", "enum": ["DREAM", "PLANNED", "COMPLETED"] },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "budget": { "type": "number" },
+        "spent": { "type": "number" },
+        "itinerary": { "type": "array" },
+        "packingList": { "type": "array" },
+        "packedItems": { "type": "array" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "destination", "status", "budget", "spent", "itinerary", "packingList", "packedItems", "createdAt", "updatedAt"]
+    },
+    "BookEntry": {
+      "title": "BookEntry",
+      "description": "Book in personal library with reading progress, rating, and review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "author": { "type": "string" },
+        "status": { "type": "string", "enum": ["TO_READ", "READING", "FINISHED"] },
+        "totalPages": { "type": "integer" },
+        "currentPage": { "type": "integer" },
+        "rating": { "type": "integer" },
+        "review": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "author", "status", "totalPages", "currentPage", "rating", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Personal journal entry by date.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "date": { "type": "string" },
+        "mood": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "date", "createdAt", "updatedAt"]
+    },
+    "GratitudeEntry": {
+      "title": "GratitudeEntry",
+      "description": "Daily gratitude log with three items and daily reflection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "item1": { "type": "string" },
+        "item2": { "type": "string" },
+        "item3": { "type": "string" },
+        "reflection": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "item1", "item2", "item3", "createdAt", "updatedAt"]
+    },
+    "NoteItem": {
+      "title": "NoteItem",
+      "description": "Categorized note or idea.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "category": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "colorHex": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "category", "pinned", "colorHex", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and planner preferences."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/PlannerEvent" },
+      "description": "User calendar events."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlannerTask" },
+      "description": "User tasks across daily, weekly, and monthly planners."
+    },
+    "/users/{userId}/dailyReflections/{reflectionId}": {
+      "schema": { "$ref": "#/entities/DailyReflection" },
+      "description": "Daily priorities, notes, gratitude, and day rating."
+    },
+    "/users/{userId}/periodPlans/{planId}": {
+      "schema": { "$ref": "#/entities/PeriodPlan" },
+      "description": "Weekly, monthly, and yearly objectives and reflections."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/GoalItem" },
+      "description": "Personal goals and actionable milestones."
+    },
+    "/users/{userId}/visionItems/{itemId}": {
+      "schema": { "$ref": "#/entities/VisionItem" },
+      "description": "Vision board visual cards and quotes."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/HabitItem" },
+      "description": "Habits with daily completion logs."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "Financial income, expense, and savings records."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/BudgetCategory" },
+      "description": "Monthly budget category limits and savings targets."
+    },
+    "/users/{userId}/selfCare/{itemId}": {
+      "schema": { "$ref": "#/entities/SelfCareItem" },
+      "description": "Self care routines and wellbeing tracking."
+    },
+    "/users/{userId}/wellnessLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WellnessLog" },
+      "description": "Daily water, sleep, and exercise logs."
+    },
+    "/users/{userId}/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/MealPlanItem" },
+      "description": "Meal planner schedule and personal recipes."
+    },
+    "/users/{userId}/shoppingItems/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingItem" },
+      "description": "Categorized shopping list items."
+    },
+    "/users/{userId}/studyItems/{itemId}": {
+      "schema": { "$ref": "#/entities/StudyItem" },
+      "description": "Academic courses, study schedules, assignments, and exams."
+    },
+    "/users/{userId}/careerItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CareerItem" },
+      "description": "Career goals, applications, interviews, and projects."
+    },
+    "/users/{userId}/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/TripPlan" },
+      "description": "Travel plans, itineraries, budgets, and packing lists."
+    },
+    "/users/{userId}/books/{bookId}": {
+      "schema": { "$ref": "#/entities/BookEntry" },
+      "description": "Personal library and reading tracker."
+    },
+    "/users/{userId}/journalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Personal diary entries."
+    },
+    "/users/{userId}/gratitudeEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/GratitudeEntry" },
+      "description": "Daily gratitude journal entries."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/NoteItem" },
+      "description": "Personal notes and ideas."
+    }
+  }
+}

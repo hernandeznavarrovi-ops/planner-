@@ -1,0 +1,586 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidTimestampsOnCreate(data) {
+      return data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function hasValidTimestampsOnUpdate(data, prev) {
+      return data.createdAt == prev.createdAt &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isStringList(data, field, maxItems) {
+      return data[field] is list && data[field].size() <= maxItems &&
+             (data[field].size() == 0 || data[field][0] is string);
+    }
+
+    function isIntList(data, field, maxItems) {
+      return data[field] is list && data[field].size() <= maxItems &&
+             (data[field].size() == 0 || data[field][0] is int);
+    }
+
+    // Entity validation helpers
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.welcomeMessage is string && data.welcomeMessage.size() <= 200 &&
+             isOptString(data, 'bio', 400) &&
+             isOptString(data, 'motivationalQuote', 300) &&
+             isOptString(data, 'avatarPath', 1000);
+    }
+
+    function isValidPlannerEvent(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             isOptString(data, 'description', 1000) &&
+             data.date is string && data.date.size() == 10 &&
+             isOptString(data, 'startTime', 10) &&
+             isOptString(data, 'endTime', 10) &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12 &&
+             data.important is bool;
+    }
+
+    function isValidPlannerTask(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.date is string && data.date.size() == 10 &&
+             isOptString(data, 'timeSlot', 20) &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.completed is bool &&
+             data.scope in ['DAILY', 'WEEKLY', 'MONTHLY'] &&
+             isOptString(data, 'notes', 1000);
+    }
+
+    function isValidDailyReflection(data, userId) {
+      return data.userId == userId &&
+             data.date is string && data.date.size() == 10 &&
+             isStringList(data, 'topPriorities', 5) &&
+             isOptString(data, 'notes', 2000) &&
+             isOptString(data, 'gratitude', 1000) &&
+             data.rating is int && data.rating >= 0 && data.rating <= 5;
+    }
+
+    function isValidPeriodPlan(data, userId) {
+      return data.userId == userId &&
+             data.periodType in ['WEEKLY', 'MONTHLY', 'YEARLY'] &&
+             data.periodKey is string && data.periodKey.size() >= 4 && data.periodKey.size() <= 20 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             isOptString(data, 'category', 60) &&
+             isOptString(data, 'targetDate', 20) &&
+             data.completed is bool &&
+             data.achievement is bool &&
+             isOptString(data, 'reflection', 2000);
+    }
+
+    function isValidGoalItem(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.deadline is string && data.deadline.size() <= 20 &&
+             isOptString(data, 'description', 1000) &&
+             isStringList(data, 'steps', 25) &&
+             isIntList(data, 'doneStepIndices', 25) &&
+             data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100;
+    }
+
+    function isValidVisionItem(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             isOptString(data, 'quote', 300) &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.imageSource is string && data.imageSource.size() >= 1 && data.imageSource.size() <= 1500;
+    }
+
+    function isValidHabitItem(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.targetDaysPerWeek is int && data.targetDaysPerWeek >= 1 && data.targetDaysPerWeek <= 7 &&
+             isStringList(data, 'completedDates', 400) &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12;
+    }
+
+    function isValidFinanceTransaction(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.amount is number && data.amount >= 0 && data.amount <= 1000000000 &&
+             data.txType in ['INCOME', 'EXPENSE', 'SAVING'] &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.date is string && data.date.size() == 10 &&
+             isOptString(data, 'notes', 500);
+    }
+
+    function isValidBudgetCategory(data, userId) {
+      return data.userId == userId &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.monthKey is string && data.monthKey.size() == 7 &&
+             data.limitAmount is number && data.limitAmount >= 0 && data.limitAmount <= 1000000000 &&
+             data.savingsGoal is number && data.savingsGoal >= 0 && data.savingsGoal <= 1000000000 &&
+             isOptString(data, 'notes', 500);
+    }
+
+    function isValidSelfCareItem(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.routineType in ['MORNING', 'EVENING', 'RITUAL', 'FAVORITE'] &&
+             data.favorite is bool &&
+             data.moodScore is int && data.moodScore >= 1 && data.moodScore <= 5 &&
+             isStringList(data, 'completedDates', 400) &&
+             isOptString(data, 'notes', 800);
+    }
+
+    function isValidWellnessLog(data, userId) {
+      return data.userId == userId &&
+             data.date is string && data.date.size() == 10 &&
+             data.waterGlasses is int && data.waterGlasses >= 0 && data.waterGlasses <= 30 &&
+             data.waterGoal is int && data.waterGoal >= 1 && data.waterGoal <= 30 &&
+             data.sleepHours is number && data.sleepHours >= 0 && data.sleepHours <= 24 &&
+             data.exerciseMinutes is int && data.exerciseMinutes >= 0 && data.exerciseMinutes <= 600 &&
+             isOptString(data, 'exerciseType', 100) &&
+             isStringList(data, 'healthyHabits', 20) &&
+             isOptString(data, 'notes', 800);
+    }
+
+    function isValidMealPlanItem(data, userId) {
+      return data.userId == userId &&
+             data.date is string && data.date.size() == 10 &&
+             data.mealType in ['BREAKFAST', 'LUNCH', 'DINNER', 'SNACK'] &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+             isStringList(data, 'ingredients', 30) &&
+             isOptString(data, 'instructions', 2500) &&
+             data.savedRecipe is bool;
+    }
+
+    function isValidShoppingItem(data, userId) {
+      return data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             isOptString(data, 'quantity', 40) &&
+             data.listName is string && data.listName.size() >= 1 && data.listName.size() <= 80 &&
+             data.purchased is bool;
+    }
+
+    function isValidStudyItem(data, userId) {
+      return data.userId == userId &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+             data.itemType in ['COURSE', 'SCHEDULE', 'ASSIGNMENT', 'EXAM'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             isOptString(data, 'dueDate', 20) &&
+             isOptString(data, 'scheduleTime', 40) &&
+             data.completed is bool &&
+             isOptString(data, 'grade', 20) &&
+             isOptString(data, 'notes', 1000);
+    }
+
+    function isValidCareerItem(data, userId) {
+      return data.userId == userId &&
+             data.itemType in ['GOAL', 'APPLICATION', 'INTERVIEW', 'PROJECT'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             isOptString(data, 'companyOrContext', 120) &&
+             data.status in ['PENDING', 'APPLIED', 'INTERVIEW', 'OFFER', 'COMPLETED'] &&
+             isOptString(data, 'date', 20) &&
+             isOptString(data, 'notes', 1000);
+    }
+
+    function isValidTripPlan(data, userId) {
+      return data.userId == userId &&
+             data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 140 &&
+             data.status in ['DREAM', 'PLANNED', 'COMPLETED'] &&
+             isOptString(data, 'startDate', 20) &&
+             isOptString(data, 'endDate', 20) &&
+             data.budget is number && data.budget >= 0 && data.budget <= 1000000000 &&
+             data.spent is number && data.spent >= 0 && data.spent <= 1000000000 &&
+             isStringList(data, 'itinerary', 50) &&
+             isStringList(data, 'packingList', 60) &&
+             isStringList(data, 'packedItems', 60) &&
+             isOptString(data, 'notes', 1500);
+    }
+
+    function isValidBookEntry(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 120 &&
+             data.status in ['TO_READ', 'READING', 'FINISHED'] &&
+             data.totalPages is int && data.totalPages >= 0 && data.totalPages <= 20000 &&
+             data.currentPage is int && data.currentPage >= 0 && data.currentPage <= 20000 &&
+             data.rating is int && data.rating >= 0 && data.rating <= 5 &&
+             isOptString(data, 'review', 2000);
+    }
+
+    function isValidJournalEntry(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 10000 &&
+             data.date is string && data.date.size() == 10 &&
+             isOptString(data, 'mood', 40);
+    }
+
+    function isValidGratitudeEntry(data, userId) {
+      return data.userId == userId &&
+             data.date is string && data.date.size() == 10 &&
+             data.item1 is string && data.item1.size() >= 1 && data.item1.size() <= 300 &&
+             isOptString(data, 'item2', 300) &&
+             isOptString(data, 'item3', 300) &&
+             isOptString(data, 'reflection', 1500);
+    }
+
+    function isValidNoteItem(data, userId) {
+      return data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.content is string && data.content.size() <= 10000 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.pinned is bool &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12;
+    }
+
+    // User profile root document
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'welcomeMessage', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'welcomeMessage', 'bio', 'motivationalQuote', 'avatarPath', 'createdAt', 'updatedAt']) &&
+                       hasValidTimestampsOnCreate(incoming()) &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'welcomeMessage', 'bio', 'motivationalQuote', 'avatarPath', 'updatedAt']);
+      allow delete: if isOwner(userId);
+
+      match /events/{eventId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(eventId);
+        allow create: if isOwner(userId) && isValidId(eventId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'date', 'category', 'colorHex', 'important', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'description', 'date', 'startTime', 'endTime', 'category', 'colorHex', 'important', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidPlannerEvent(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(eventId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidPlannerEvent(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'date', 'startTime', 'endTime', 'category', 'colorHex', 'important', 'updatedAt']);
+      }
+
+      match /tasks/{taskId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(taskId);
+        allow create: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'date', 'priority', 'completed', 'scope', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'date', 'timeSlot', 'priority', 'completed', 'scope', 'notes', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidPlannerTask(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(taskId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidPlannerTask(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'timeSlot', 'priority', 'completed', 'scope', 'notes', 'updatedAt']);
+      }
+
+      match /dailyReflections/{reflectionId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(reflectionId);
+        allow create: if isOwner(userId) && isValidId(reflectionId) &&
+                         incoming().keys().hasAll(['userId', 'date', 'topPriorities', 'rating', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'topPriorities', 'notes', 'gratitude', 'rating', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidDailyReflection(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(reflectionId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidDailyReflection(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['topPriorities', 'notes', 'gratitude', 'rating', 'updatedAt']);
+      }
+
+      match /periodPlans/{planId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(planId);
+        allow create: if isOwner(userId) && isValidId(planId) &&
+                         incoming().keys().hasAll(['userId', 'periodType', 'periodKey', 'title', 'completed', 'achievement', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'periodType', 'periodKey', 'title', 'category', 'targetDate', 'completed', 'achievement', 'reflection', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidPeriodPlan(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(planId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidPeriodPlan(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['periodType', 'periodKey', 'title', 'category', 'targetDate', 'completed', 'achievement', 'reflection', 'updatedAt']);
+      }
+
+      match /goals/{goalId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(goalId);
+        allow create: if isOwner(userId) && isValidId(goalId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'deadline', 'steps', 'doneStepIndices', 'progressPercent', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'category', 'deadline', 'description', 'steps', 'doneStepIndices', 'progressPercent', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidGoalItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(goalId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidGoalItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'deadline', 'description', 'steps', 'doneStepIndices', 'progressPercent', 'updatedAt']);
+      }
+
+      match /visionItems/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'imageSource', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'quote', 'category', 'imageSource', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidVisionItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidVisionItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'quote', 'category', 'imageSource', 'updatedAt']);
+      }
+
+      match /habits/{habitId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(habitId);
+        allow create: if isOwner(userId) && isValidId(habitId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'targetDaysPerWeek', 'completedDates', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'targetDaysPerWeek', 'completedDates', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidHabitItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(habitId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidHabitItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'targetDaysPerWeek', 'completedDates', 'colorHex', 'updatedAt']);
+      }
+
+      match /transactions/{txId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(txId);
+        allow create: if isOwner(userId) && isValidId(txId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'amount', 'txType', 'category', 'date', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'amount', 'txType', 'category', 'date', 'notes', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidFinanceTransaction(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(txId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidFinanceTransaction(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'amount', 'txType', 'category', 'date', 'notes', 'updatedAt']);
+      }
+
+      match /budgets/{budgetId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(budgetId);
+        allow create: if isOwner(userId) && isValidId(budgetId) &&
+                         incoming().keys().hasAll(['userId', 'category', 'monthKey', 'limitAmount', 'savingsGoal', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'category', 'monthKey', 'limitAmount', 'savingsGoal', 'notes', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidBudgetCategory(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(budgetId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidBudgetCategory(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['category', 'monthKey', 'limitAmount', 'savingsGoal', 'notes', 'updatedAt']);
+      }
+
+      match /selfCare/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'routineType', 'favorite', 'moodScore', 'completedDates', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'routineType', 'favorite', 'moodScore', 'completedDates', 'notes', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidSelfCareItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidSelfCareItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'routineType', 'favorite', 'moodScore', 'completedDates', 'notes', 'updatedAt']);
+      }
+
+      match /wellnessLogs/{logId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(logId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'date', 'waterGlasses', 'waterGoal', 'sleepHours', 'exerciseMinutes', 'healthyHabits', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'waterGlasses', 'waterGoal', 'sleepHours', 'exerciseMinutes', 'exerciseType', 'healthyHabits', 'notes', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidWellnessLog(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(logId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidWellnessLog(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['waterGlasses', 'waterGoal', 'sleepHours', 'exerciseMinutes', 'exerciseType', 'healthyHabits', 'notes', 'updatedAt']);
+      }
+
+      match /meals/{mealId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(mealId);
+        allow create: if isOwner(userId) && isValidId(mealId) &&
+                         incoming().keys().hasAll(['userId', 'date', 'mealType', 'name', 'ingredients', 'savedRecipe', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'mealType', 'name', 'ingredients', 'instructions', 'savedRecipe', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidMealPlanItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(mealId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidMealPlanItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['date', 'mealType', 'name', 'ingredients', 'instructions', 'savedRecipe', 'updatedAt']);
+      }
+
+      match /shoppingItems/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'listName', 'purchased', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'quantity', 'listName', 'purchased', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidShoppingItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidShoppingItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'quantity', 'listName', 'purchased', 'updatedAt']);
+      }
+
+      match /studyItems/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'subject', 'itemType', 'title', 'completed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'subject', 'itemType', 'title', 'dueDate', 'scheduleTime', 'completed', 'grade', 'notes', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidStudyItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidStudyItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'itemType', 'title', 'dueDate', 'scheduleTime', 'completed', 'grade', 'notes', 'updatedAt']);
+      }
+
+      match /careerItems/{itemId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'itemType', 'title', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'itemType', 'title', 'companyOrContext', 'status', 'date', 'notes', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidCareerItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidCareerItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['itemType', 'title', 'companyOrContext', 'status', 'date', 'notes', 'updatedAt']);
+      }
+
+      match /trips/{tripId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(tripId);
+        allow create: if isOwner(userId) && isValidId(tripId) &&
+                         incoming().keys().hasAll(['userId', 'destination', 'status', 'budget', 'spent', 'itinerary', 'packingList', 'packedItems', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'destination', 'status', 'startDate', 'endDate', 'budget', 'spent', 'itinerary', 'packingList', 'packedItems', 'notes', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidTripPlan(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(tripId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidTripPlan(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['destination', 'status', 'startDate', 'endDate', 'budget', 'spent', 'itinerary', 'packingList', 'packedItems', 'notes', 'updatedAt']);
+      }
+
+      match /books/{bookId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(bookId);
+        allow create: if isOwner(userId) && isValidId(bookId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'author', 'status', 'totalPages', 'currentPage', 'rating', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'author', 'status', 'totalPages', 'currentPage', 'rating', 'review', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidBookEntry(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(bookId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidBookEntry(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'author', 'status', 'totalPages', 'currentPage', 'rating', 'review', 'updatedAt']);
+      }
+
+      match /journalEntries/{entryId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(entryId);
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'content', 'date', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'content', 'date', 'mood', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidJournalEntry(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(entryId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidJournalEntry(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'date', 'mood', 'updatedAt']);
+      }
+
+      match /gratitudeEntries/{entryId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(entryId);
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'date', 'item1', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'date', 'item1', 'item2', 'item3', 'reflection', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidGratitudeEntry(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(entryId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidGratitudeEntry(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['date', 'item1', 'item2', 'item3', 'reflection', 'updatedAt']);
+      }
+
+      match /notes/{noteId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(noteId);
+        allow create: if isOwner(userId) && isValidId(noteId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'content', 'category', 'pinned', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'content', 'category', 'pinned', 'colorHex', 'createdAt', 'updatedAt']) &&
+                         hasValidTimestampsOnCreate(incoming()) &&
+                         isValidNoteItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(noteId) &&
+                         incoming().userId == existing().userId &&
+                         hasValidTimestampsOnUpdate(incoming(), existing()) &&
+                         isValidNoteItem(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'pinned', 'colorHex', 'updatedAt']);
+      }
+    }
+  }
+}

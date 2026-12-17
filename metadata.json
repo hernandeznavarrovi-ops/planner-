@@ -1,0 +1,6 @@
+{
+  "name": "My Life Planner",
+  "description": "Planificador de vida digital elegante, interactivo y personalizable con seguimiento de metas, hábitos, finanzas, bienestar, diario y calendario.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
